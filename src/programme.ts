@@ -3,7 +3,7 @@ import { archived, digest } from "./dispatch.js";
 import { readJSON } from "./ingest.js";
 import { compare } from "./observations.js";
 
-interface Slot {
+export interface Slot {
   id: string;
   room: string;
   begin: number;
@@ -11,7 +11,7 @@ interface Slot {
   capacity: number;
 }
 
-interface Request {
+export interface Request {
   id: string;
   session: string;
   clip: string;
@@ -21,25 +21,25 @@ interface Request {
   preference: string[];
 }
 
-function list<T>(data: unknown, label: string, count: number, read: (value: unknown) => T) {
+export function list<T>(data: unknown, label: string, count: number, read: (value: unknown) => T) {
   if (!Array.isArray(data) || data.length > count) throw new Error("invalid " + label);
   return data.map(item => read(item));
 }
 
-function unique<T>(items: T[], verb: string, identity: (row: T) => string) {
+export function unique<T>(items: T[], verb: string, identity: (row: T) => string) {
   const map = new Map(items.map(row => [identity(row), row]));
   if (map.size !== items.length) throw new Error("duplicate " + verb);
   return map;
 }
 
-function slot(input: unknown): Slot {
+export function slot(input: unknown): Slot {
   const row = object(input, ["id", "room", "begin", "end", "capacity"], "programme slot");
   const begin = time(row.begin, "start");
   return { id: key(row.id, "slot"), room: key(row.room, "room"), begin,
     end: time(row.end, "finish", begin + 1), capacity: time(row.capacity, "audience capacity", 1) };
 }
 
-function request(input: unknown): Request {
+export function request(input: unknown): Request {
   const row = object(input, ["id", "session", "clip", "audience", "priority", "submitted", "preference"],
     "programme request");
   const picks = list(row.preference, "preference", 30, raw => key(raw, "slot preference"));
@@ -49,7 +49,7 @@ function request(input: unknown): Request {
     submitted: time(row.submitted, "request receipt"), preference: picks };
 }
 
-async function programme(input: string) {
+export async function programme(input: string) {
   const row = object(await readJSON(input), ["schema", "show", "report", "edition", "slots", "requests"], "programme");
   if (row.schema !== "show-programme/1" || typeof row.report !== "string" || !/^[a-f0-9]{64}$/.test(row.report)) {
     throw new Error("unsupported programme");
@@ -62,27 +62,27 @@ async function programme(input: string) {
     slots, requests };
 }
 
-type Situation = "missing_slot" | "audience_too_large" | "time_too_short" | "room_booked" | "already_scheduled" | "slot_ok";
-interface Trial {
+export type Situation = "missing_slot" | "audience_too_large" | "time_too_short" | "room_booked" | "already_scheduled" | "slot_ok";
+export interface Trial {
   preferred: string;
   situation: Situation;
   conflicts: string[];
 }
 
-interface Decision {
+export interface Decision {
   id: string;
   clip: string;
   state: "not_received" | "not_publishable" | "no_fit" | "scheduled";
   picked?: Slot;
   attempts: Trial[];
 }
-type Assigned = { request: string; clip: string; slot: Slot };
+export type Assigned = { request: string; clip: string; slot: Slot };
 
-function rank(a: Request, b: Request) {
+export function rank(a: Request, b: Request) {
   return b.priority - a.priority || a.submitted - b.submitted || compare(a.id, b.id);
 }
 
-function trySlot(chosen: Map<string, Assigned[]>, used: Set<string>, slots: Map<string, Slot>,
+export function trySlot(chosen: Map<string, Assigned[]>, used: Set<string>, slots: Map<string, Slot>,
   id: string, info: Request, duration: number, item: string): { trial: Trial; selected?: Slot } {
   const slot = slots.get(id);
   const failure = (situation: Situation) => ({ trial: { preferred: id, situation, conflicts: [] } });

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { evidence, issue, preview, publicList, verify } from "./dispatch.js";
+import { archived, evidence, issue, preview, publicList, verify } from "./dispatch.js";
 import { reconcile, saveReconciliation, verifyReconciliation } from "./acceptance-receipts.js";
 import { schedule } from "./programme.js";
 import { compareSchedules, issueSchedule, verifySchedule } from "./programme-archive.js";
@@ -8,11 +8,20 @@ import { issueVenue, venueReview, verifyVenue } from "./screen-log.js";
 import { issueRecovery, recovery, verifyRecovery } from "./recovery-cases.js";
 import { auditIntake } from "./intake-audit.js";
 import { changes } from "./reconciliation.js";
+import { contingencyFile, evaluateContingency } from "./contingency.js";
+import { contingentSchedule } from "./contingent-schedule.js";
+import { compareContingentSchedules, issueContingency,
+  issueContingentSchedule, verifyContingency, verifyContingentSchedule } from "./contingency-archive.js";
 import { key, time } from "./activity.js";
 
 const core = ["manifest", "directory", "observations", "width"];
 const commands: Record<string, string[]> = {
   "audit-intake": ["report", "manifest", "source", "start", "end"],
+  contingency: ["report", "contingency", "cutoff", "output"],
+  "verify-contingency": ["report", "contingency", "audit"],
+  "contingent-schedule": ["report", "plan", "contingency", "cutoff", "output"],
+  "verify-contingent-schedule": ["report", "plan", "contingency", "schedule"],
+  "compare-contingent-schedules": ["before", "after"],
   venue: ["schedule", "log", "cutoff", "output"],
   "verify-venue": ["schedule", "log", "audit"],
   recover: ["report", "tickets", "cutoff", "output"],
@@ -78,6 +87,31 @@ async function main([name, ...args]: string[]) {
   }
   if (name === "verify-schedule") return verifySchedule(get("report"), get("plan"), get("schedule"));
   if (name === "compare-schedules") return compareSchedules(get("before"), get("after"));
+  if (name === "contingency") {
+    const cutoff = number(get("cutoff"), "contingency cutoff");
+    const report = get("report");
+    const file = get("contingency");
+    if (parsed.values.output) return issueContingency(report, file, cutoff, parsed.values.output);
+    const [archive, claims] = await Promise.all([archived(report), contingencyFile(file)]);
+    return evaluateContingency(archive, claims, cutoff);
+  }
+  if (name === "verify-contingency") {
+    return verifyContingency(get("report"), get("contingency"), get("audit"));
+  }
+  if (name === "contingent-schedule") {
+    const cutoff = number(get("cutoff"), "programme cutoff");
+    const report = get("report");
+    const plan = get("plan");
+    const file = get("contingency");
+    if (parsed.values.output) return issueContingentSchedule(report, plan, file, cutoff, parsed.values.output);
+    return contingentSchedule(report, plan, file, cutoff);
+  }
+  if (name === "verify-contingent-schedule") {
+    return verifyContingentSchedule(get("report"), get("plan"), get("contingency"), get("schedule"));
+  }
+  if (name === "compare-contingent-schedules") {
+    return compareContingentSchedules(get("before"), get("after"));
+  }
   if (name === "triage") return triage(get("report"), parsed.values.room);
   if (name === "followup") return followup(get("before"), get("after"));
   if (name === "reconcile") {

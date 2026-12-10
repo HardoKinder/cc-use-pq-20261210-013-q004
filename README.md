@@ -24,4 +24,11 @@ schedule 读取 show-programme/1 计划。该计划指定 show、report、editio
 
 venue 对照已签发安排核对 show-venue/1 格式的真实放映复核。填写 programme 摘要、show、具备房间资格的 seats 和 observations。观察行记载 id、seat、request、room、from、to、recorded、audience 和 result。结果为 played、interrupted 或 cancelled。有争议的记录与未经授权的来源分别显示。verify-venue 用原始材料复核已经签发的核对单。
 
+## 备用片段核验与备用排片
+
+contingency 读取 show-contingency/1 备用声明。每条声明含 id、原片 session/clip、备用片 backupSession/backupClip 与按 sequence 排列的 chunks；一块含 received 与 note，同一声明允许分多个数据块到齐，序号重复即拒收。声明必须绑定同一 show 与 handoff 摘要。截止时点之前未到齐或序号不从 1 连续的记 incomplete_blocks；原片或备用片在 handoff 中无对应记载记 claim_mismatch；备用片可播窗口不能完整覆盖原片窗口记 window_mismatch；备用片缺少覆盖原片窗口且 verdict 为 confirmed 的独立观察记 evidence_mismatch；观察相符但备用片本身未达 public 记 backup_unverified；全部满足才是 ready。verify-contingency 用原始 handoff 与声明复算已签发的核验单。
+
+contingent-schedule 在 show-programme/1 计划上叠加已生效（ready）的备用声明。无声明或声明仍待核的请求继续按原片走普通公开排片；只有 ready 的请求改放备用片，并用备用片自身窗口的实际时长核对容量、场次窗口与同房间半开区间重叠，换用备用片同样不得与紧随活动争用同一房间。决定额外标注 material（original 或 backup）与 backup，待核声明返回 contingent_pending 且不占位。verify-contingent-schedule 复算已签发安排，compare-contingent-schedules 比较两期并标出 contingency 摘要是否变化。
+
+
 triage 汇总已签发的异常。followup 对比不同期次。audit-intake 复查某个来件原始半开字节区间里与异常相交的确切记录，可能损坏的原文以 Base64 回传。recover 可对原始问题提供另行签认的补证、豁免和重新打开。show-repairs/1 修复日志需绑定原报告摘要和实际问题内容，记录 desks 和 tickets。问题不因其他报告中存在相似条目而被关闭。
