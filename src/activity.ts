@@ -51,6 +51,7 @@ const fields = {
 };
 
 export function activity(frame: Good): Activity {
+  if (frame.type === "standby") throw new Error("standby parts use the standby intake");
   const data = object(frame.data, [...common, ...fields[frame.type]], frame.type);
   const minute = time(data.minute, "event time");
   const base = {
@@ -76,5 +77,7 @@ export function activity(frame: Good): Activity {
     case "close":
       if (data.outcome !== "complete" && data.outcome !== "abandoned") throw new Error("invalid outcome");
       return { ...base, type: frame.type, outcome: data.outcome };
+    default:
+      throw new Error("unsupported event type for activity stream");
   }
 }

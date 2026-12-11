@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { evidence, issue, preview, publicList, verify } from "./dispatch.js";
+import { digest, evidence, issue, preview, publicList, verify, writeOnce } from "./dispatch.js";
 import { reconcile, saveReconciliation, verifyReconciliation } from "./acceptance-receipts.js";
 import { schedule } from "./programme.js";
 import { compareSchedules, issueSchedule, verifySchedule } from "./programme-archive.js";
@@ -8,6 +8,8 @@ import { issueVenue, venueReview, verifyVenue } from "./screen-log.js";
 import { issueRecovery, recovery, verifyRecovery } from "./recovery-cases.js";
 import { auditIntake } from "./intake-audit.js";
 import { changes } from "./reconciliation.js";
+import { archivedStandby, standbyReview } from "./standby.js";
+import { issueSubstitution, substitutionReview, verifySubstitution } from "./substitution.js";
 import { key, time } from "./activity.js";
 
 const core = ["manifest", "directory", "observations", "width"];
@@ -22,6 +24,10 @@ const commands: Record<string, string[]> = {
   "compare-schedules": ["before", "after"],
   reconcile: ["report", "receipts", "cutoff", "output"],
   "verify-reconciliation": ["report", "receipts", "audit"],
+  standby: ["original", "backup", "manifest", "width", "cutoff", "output"],
+  "verify-standby": ["original", "backup", "manifest", "width", "audit"],
+  substitution: ["schedule", "standby", "plan", "output"],
+  "verify-substitution": ["schedule", "standby", "plan", "audit"],
   preview: [...core, "cutoff"], issue: [...core, "cutoff", "output"],
   verify: [...core, "report"], evidence: ["report", "manifest", "session"], public: ["report"],
 };
@@ -87,6 +93,35 @@ async function main([name, ...args]: string[]) {
       : reconcile(get("report"), get("receipts"), at);
   }
   if (name === "verify-reconciliation") return verifyReconciliation(get("report"), get("receipts"), get("audit"));
+  if (name === "standby") {
+    const width = number(parsed.values.width ?? "8192", "width", 1);
+    const cutoff = number(get("cutoff"), "standby cutoff");
+    const args = [get("original"), get("backup"), get("manifest"), width, cutoff] as const;
+    if (parsed.values.output) {
+      const review = await standbyReview(...args);
+      const envelope = { checksum: digest(review), standby: review };
+      await writeOnce(parsed.values.output, envelope);
+      return envelope;
+    }
+    return standbyReview(...args);
+  }
+  if (name === "verify-standby") {
+    const width = number(parsed.values.width ?? "8192", "width", 1);
+    const sealed = await archivedStandby(get("audit"));
+    const actual = await standbyReview(get("original"), get("backup"), get("manifest"), width,
+      sealed.standby.cutoff);
+    if (digest(actual) !== sealed.checksum) throw new Error("standby review has changed");
+    return { verified: true, checksum: sealed.checksum };
+  }
+  if (name === "substitution") {
+    if (parsed.values.output) {
+      return issueSubstitution(get("schedule"), get("standby"), get("plan"), parsed.values.output);
+    }
+    return substitutionReview(get("schedule"), get("standby"), get("plan"));
+  }
+  if (name === "verify-substitution") {
+    return verifySubstitution(get("schedule"), get("standby"), get("plan"), get("audit"));
+  }
   if (name === "changes") return changes(get("before"), get("after"));
   if (name === "evidence") return evidence(get("report"), get("manifest"), key(get("session"), "session"));
   if (name === "public") return publicList(get("report"));
